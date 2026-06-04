@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Intrusion Detection Dashboard</title>
+    <style>
+        /* ---- RESET & BASE ---- */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #0f0f1a; color: #e0e0e0; }
+
+        /* ---- LOGIN SCREEN ---- */
+        #login-screen {
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh; flex-direction: column; background: linear-gradient(135deg, #0f0f1a, #1a1a2e);
+        }
+        .login-box {
+            background: #16213e; padding: 40px; border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5); text-align: center; width: 360px;
+        }
+        .login-box h1 { color: #e94560; margin-bottom: 8px; font-size: 24px; }
+        .login-box p { color: #888; margin-bottom: 25px; font-size: 14px; }
+        .login-box input {
+            width: 100%; padding: 12px 15px; margin-bottom: 12px; border: 1px solid #2a2a4a;
+            border-radius: 8px; background: #1a1a2e; color: #eee; font-size: 15px; outline: none;
+        }
+        .login-box input:focus { border-color: #e94560; }
+        .login-box button {
+            width: 100%; padding: 12px; background: #e94560; color: white; border: none;
+            border-radius: 8px; font-size: 16px; cursor: pointer; font-weight: bold;
+            transition: background 0.3s;
+        }
+        .login-box button:hover { background: #c73650; }
+        #login-error { color: #ff6b6b; margin-top: 12px; font-size: 14px; }
+
+        /* ---- DASHBOARD ---- */
+        #dashboard { display: none; }
+
+        /* Header */
+        .header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 15px 25px; background: #16213e; border-bottom: 2px solid #e94560;
+        }
+        .header h1 { color: #e94560; font-size: 22px; }
+        .header-right { display: flex; align-items: center; gap: 15px; }
+        .header-right span { color: #aaa; font-size: 14px; }
+        #logout-btn {
+            background: #333; color: #ccc; border: 1px solid #555; padding: 6px 14px;
+            border-radius: 6px; cursor: pointer; font-size: 13px;
+        }
+        #logout-btn:hover { background: #e94560; color: white; border-color: #e94560; }
+
+        /* Main content */
+        .main { padding: 25px; max-width: 1200px; margin: 0 auto; }
+
+        /* Status cards */
+        .status-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 25px; }
+        .card {
+            background: #16213e; padding: 20px; border-radius: 12px; text-align: center;
+            border: 1px solid #2a2a4a; transition: transform 0.2s;
+        }
+        .card:hover { transform: translateY(-3px); }
+        .card h3 { color: #888; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+        .card .value { font-size: 30px; font-weight: bold; }
+        .card .value.online { color: #4ecca3; }
+        .card .value.alert-count { color: #e94560; }
+        .card .value.sensor-count { color: #3498db; }
+        .card .value.time { color: #f39c12; font-size: 14px; }
+
+        /* Section title */
+        .section-title {
+            font-size: 18px; margin-bottom: 15px; padding-bottom: 8px;
+            border-bottom: 1px solid #2a2a4a; color: #ccc;
+        }
+
+        /* Alert table */
+        .table-container { background: #16213e; border-radius: 12px; overflow: hidden; border: 1px solid #2a2a4a; }
+        table { width: 100%; border-collapse: collapse; }
+        th {
+            background: #e94560; color: white; padding: 12px 15px; text-align: left;
+            font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        td { padding: 12px 15px; border-bottom: 1px solid #1f2b47; font-size: 14px; }
+        tr:hover { background: #1c2d4f; }
+        tr:last-child td { border-bottom: none; }
+
+        /* Badges */
+        .badge {
+            display: inline-block; padding: 4px 10px; border-radius: 12px;
+            font-size: 11px; font-weight: bold; text-transform: uppercase;
+        }
+        .badge-danger { background: #ff6b6b22; color: #ff6b6b; border: 1px solid #ff6b6b44; }
+        .badge-success { background: #4ecca322; color: #4ecca3; border: 1px solid #4ecca344; }
+        .badge-warning { background: #f39c1222; color: #f39c12; border: 1px solid #f39c1244; }
+
+        /* Severity */
+        .severity-high { color: #ff6b6b; font-weight: bold; }
+
+        /* Acknowledge button */
+        .ack-btn {
+            background: #4ecca3; color: #0f0f1a; border: none; padding: 4px 10px;
+            border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: bold;
+        }
+        .ack-btn:hover { background: #3db892; }
+        .ack-btn:disabled { background: #555; color: #888; cursor: default; }
+
+        /* Empty state */
+        .empty-state { text-align: center; padding: 50px; color: #555; }
+        .empty-state h3 { margin-bottom: 10px; }
+
+        /* Live indicator */
+        .live-dot {
+            width: 8px; height: 8px; background: #4ecca3; border-radius: 50%;
+            display: inline-block; margin-right: 6px; animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .status-cards { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ==================== LOGIN SCREEN ==================== -->
+    <div id="login-screen">
+        <div class="login-box">
+            <h1>Home Security</h1>
+            <p>Intrusion Detection Management System</p>
+            <input type="text" id="username" placeholder="Username" autofocus>
+            <input type="password" id="password" placeholder="Password"
+                   onkeypress="if(event.key==='Enter') login()">
+            <button onclick="login()">Sign In</button>
+            <p id="login-error"></p>
+        </div>
+    </div>
+
+    <!-- ==================== DASHBOARD ==================== -->
+    <div id="dashboard">
+        <!-- Header -->
+        <div class="header">
+            <h1>Intrusion Detection Dashboard</h1>
+            <div class="header-right">
+                <span><span class="live-dot"></span>LIVE</span>
+                <span id="user-display"></span>
+                <button id="logout-btn" onclick="logout()">Logout</button>
+            </div>
+        </div>
+
+        <div class="main">
+            <!-- Status Cards -->
+            <div class="status-cards">
+                <div class="card">
+                    <h3>System Status</h3>
+                    <div class="value online" id="sys-status">--</div>
+                </div>
+                <div class="card">
+                    <h3>Total Alerts</h3>
+                    <div class="value alert-count" id="total-alerts">0</div>
+                </div>
+                <div class="card">
+                    <h3>Active Sensors</h3>
+                    <div class="value sensor-count" id="active-sensors">0</div>
+                </div>
+                <div class="card">
+                    <h3>Last Alert</h3>
+                    <div class="value time" id="last-alert">None</div>
+                </div>
+            </div>
+
+            <!-- Unacknowledged alerts warning -->
+            <div id="unack-banner" style="display:none; background:#ff6b6b22; border:1px solid #ff6b6b44;
+                 border-radius:10px; padding:12px 20px; margin-bottom:20px; color:#ff6b6b; font-weight:bold;">
+                <span id="unack-count">0</span> unacknowledged alert(s) require attention!
+            </div>
+
+            <!-- Alert History -->
+            <div class="section-title">Alert History</div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Sensor</th>
+                            <th>Location</th>
+                            <th>Status</th>
+                            <th>Severity</th>
+                            <th>Time</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="alert-table">
+                        <tr><td colspan="7" class="empty-state"><h3>No alerts yet</h3><p>System is monitoring...</p></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== JAVASCRIPT ==================== -->
+    <script>
+        // ---- CONFIG ----
+        const SERVER = "http://localhost:5000";
+        let refreshInterval = null;
+
+        // =============================================
+        // LOGIN
+        // =============================================
+        async function login() {
+            const username = document.getElementById("username").value.trim();
+            const password = document.getElementById("password").value;
+            const errorEl = document.getElementById("login-error");
+
+            if (!username || !password) {
+                errorEl.textContent = "Please enter both username and password.";
+                return;
+            }
+
+            errorEl.textContent = "Signing in...";
+
+            try {
+                const res = await fetch(SERVER + "/api/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ username, password })
+                });
+
+                const data = await res.json();
+
+                if (res.ok) {
+                    // Save session
+                    localStorage.setItem("token", data.token);
+                    localStorage.setItem("user", data.username);
+                    localStorage.setItem("role", data.role);
+
+                    // Switch to dashboard
+                    showDashboard();
+                } else {
+                    errorEl.textContent = data.error || "Login failed.";
+                }
+            } catch (err) {
+                errorEl.textContent = "Cannot connect to server. Is it running?";
+            }
+        }
+
+        // =============================================
+        // LOGOUT
+        // =============================================
+        function logout() {
+            localStorage.clear();
+            clearInterval(refreshInterval);
+            document.getElementById("dashboard").style.display = "none";
+            document.getElementById("login-screen").style.display = "flex";
+            document.getElementById("username").value = "";
+            document.getElementById("password").value = "";
+            document.getElementById("login-error").textContent = "";
+        }
+
+        // =============================================
+        // SHOW DASHBOARD
+        // =============================================
+        function showDashboard() {
+            document.getElementById("login-screen").style.display = "none";
+            document.getElementById("dashboard").style.display = "block";
+
+            const user = localStorage.getItem("user");
+            const role = localStorage.getItem("role");
+            document.getElementById("user-display").textContent = user + " (" + role + ")";
+
+            // Load data immediately
+            loadDashboard();
+
+            // Auto-refresh every 3 seconds
+            refreshInterval = setInterval(loadDashboard, 3000);
+        }
+
+        // =============================================
+        // LOAD DASHBOARD DATA
+        // =============================================
+        async function loadDashboard() {
+            try {
+                // Fetch status and alerts in parallel
+                const [statusRes, alertsRes] = await Promise.all([
+                    fetch(SERVER + "/api/status"),
+                    fetch(SERVER + "/api/alerts")
+                ]);
+
+                const status = await statusRes.json();
+                const alerts = await alertsRes.json();
+
+                // Update status cards
+                document.getElementById("sys-status").textContent = status.system.toUpperCase();
+                document.getElementById("total-alerts").textContent = status.total_alerts;
+                document.getElementById("active-sensors").textContent = status.active_sensors;
+
+                if (status.last_alert) {
+                    document.getElementById("last-alert").textContent =
+                        status.last_alert.location + " @ " + status.last_alert.timestamp.split(" ")[1];
+                } else {
+                    document.getElementById("last-alert").textContent = "None";
+                }
+
+                // Unacknowledged banner
+                const unackBanner = document.getElementById("unack-banner");
+                if (status.unacknowledged_alerts > 0) {
+                    unackBanner.style.display = "block";
+                    document.getElementById("unack-count").textContent = status.unacknowledged_alerts;
+                } else {
+                    unackBanner.style.display = "none";
+                }
+
+                // Update alert table
+                const table = document.getElementById("alert-table");
+
+                if (alerts.length === 0) {
+                    table.innerHTML = '<tr><td colspan="7" class="empty-state"><h3>No alerts yet</h3><p>System is monitoring...</p></td></tr>';
+                    return;
+                }
+
+                table.innerHTML = "";
+                alerts.forEach(alert => {
+                    const statusBadge = alert.acknowledged
+                        ? '<span class="badge badge-success">Acknowledged</span>'
+                        : '<span class="badge badge-danger">Intrusion</span>';
+
+                    const ackButton = alert.acknowledged
+                        ? '<button class="ack-btn" disabled>Done</button>'
+                        : '<button class="ack-btn" onclick="acknowledgeAlert(' + alert.id + ')">Acknowledge</button>';
+
+                    table.innerHTML += `
+                        <tr>
+                            <td>${alert.id}</td>
+                            <td>${alert.sensor_id}</td>
+                            <td>${alert.location}</td>
+                            <td>${statusBadge}</td>
+                            <td><span class="severity-high">${alert.severity}</span></td>
+                            <td>${alert.timestamp}</td>
+                            <td>${ackButton}</td>
+                        </tr>
+                    `;
+                });
+            } catch (err) {
+                console.error("Failed to load dashboard:", err);
+            }
+        }
+
+        // =============================================
+        // ACKNOWLEDGE ALERT
+        // =============================================
+        async function acknowledgeAlert(alertId) {
+            try {
+                const res = await fetch(SERVER + "/api/alerts/" + alertId + "/acknowledge", {
+                    method: "PUT"
+                });
+                if (res.ok) {
+                    loadDashboard(); // Refresh immediately
+                }
+            } catch (err) {
+                console.error("Failed to acknowledge alert:", err);
+            }
+        }
+
+        // =============================================
+        // AUTO-LOGIN IF SESSION EXISTS
+        // =============================================
+        if (localStorage.getItem("token")) {
+            showDashboard();
+        }
+    </script>
+</body>
+</html>
